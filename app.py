@@ -1037,7 +1037,7 @@ def atualizar_chamado(id_chamado_azure):
             #     'novo_valor': list(campos_atualizacao.values())[0],
             #     'timestamp': datetime.now().isoformat()
             # })
-                 
+        return jsonify({'success': False, 'error': 'Não foi possível atualizar o chamado'}), 500
 
     except Exception as e:
         print(f"Erro ao atualizar chamado: {str(e)}")
