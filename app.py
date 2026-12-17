@@ -60,6 +60,8 @@ SITE_BASE_URL = os.getenv('SITE_BASE_URL', 'http://braveo.vercel.app/') #alterar
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY')
 EMAIL_FROM = os.getenv('EMAIL_FROM')
 EMAIL_FROM_NAME = os.getenv('EMAIL_FROM_NAME')
+SMTP_USERNAME = os.getenv('SMTP_USERNAME') or EMAIL_FROM
+SMTP_PASSWORD = os.getenv('SMTP_PASSWORD')
 
 # Configuração de sessão
 #app.config['SESSION_TYPE'] = 'filesystem'
@@ -368,32 +370,6 @@ def gerar_excel_relatorio(df, filtros):
 
     output.seek(0)
     return output.read()
-
-from flask import Flask, request, jsonify
-import os
-
-@app.route("/debug_headers")
-def debug_headers():
-    headers = {k.upper(): v for k, v in request.headers.items()}
-
-    token = headers.get("X-CRON-TOKEN") or headers.get("X-Cron-Token")
-
-    expected_token = os.environ.get("X_CRON_TOKEN")
-    token_ok = token == expected_token
-
-    print("[DEBUG_HEADERS] Todos os headers recebidos:", headers)
-    print("[DEBUG_HEADERS] Token recebido:", token)
-    print("[DEBUG_HEADERS] Token esperado definido?", bool(expected_token))
-    print("[DEBUG_HEADERS] Token bate com esperado?", token_ok)
-
-    # Retorno em JSON
-    return jsonify({
-        "headers_recebidos": headers,
-        "token_recebido": token,
-        "token_esperado_definido": bool(expected_token),
-        "token_bate_com_esperado": token_ok
-    })
-
 
 @app.route('/cron/verificar_chamados')
 def verificar_chamados():
@@ -1212,16 +1188,6 @@ def tela_login():
         return redirect(url_for('menu_modulo'))
     return render_template('tela_login.html')
 
-# (REMOVER EM PRODUÇÃO)
-@app.route('/debug_session')
-def debug_session():
-    return jsonify({
-        'session_data': dict(session),
-        'session_permanent': session.permanent,
-        'session_id': request.cookies.get('session'),
-        'cookies': dict(request.cookies)
-    })
-
 @app.before_request
 def check_session():
 
@@ -1232,7 +1198,6 @@ def check_session():
         '/solicitar_recuperacao_senha',
         '/processar_recuperacao_senha',
         '/redefinir_senha_confirmar',
-        '/debug_headers',
         '/cron/verificar_chamados',
         '/recuperar-senha',
         '/redefinir_senha'
