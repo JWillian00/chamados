@@ -30,7 +30,6 @@ CONFIG = {
 }
 
 
-
 PLATAFORMA_MAPEADA = {
     "Veplex": "board_sustentacao",
     "Digital": "board_ecomm",

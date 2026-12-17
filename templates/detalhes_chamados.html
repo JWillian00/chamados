@@ -5,6 +5,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
     <title>Atendimentos - Fila de Chamados</title>
     <style>
         body {
@@ -497,6 +498,22 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment-timezone/0.5.34/moment-timezone-with-data.min.js"></script>
 
     <script>
+        function mostrarAviso(mensagem, tipo) {
+            if (typeof window.mostrarNotificacao === 'function') {
+                window.mostrarNotificacao(mensagem, tipo);
+                return;
+            }
+
+            const registrar = tipo === 'error' ? console.error : console.log;
+            registrar(mensagem);
+        }
+
+        const notificationSystem = {
+            success: mensagem => mostrarAviso(mensagem, 'success'),
+            info: mensagem => mostrarAviso(mensagem, 'info'),
+            error: mensagem => mostrarAviso(mensagem, 'error')
+        };
+
        // const socket = io();
         // const socket = io({
         //     transports: ['polling'],

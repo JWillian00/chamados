@@ -7,7 +7,7 @@ import os
 from deep_translator import GoogleTranslator
 from rotas import consultar_comentarios, adicionar_comentario_card
 from werkzeug.security import generate_password_hash, check_password_hash
-#from supabase_config import supabase
+from supabase_config import supabase
 from supabase import create_client, Client
 from functools import wraps
 import random
@@ -1709,31 +1709,67 @@ def redefinir_senha_confirmar(token):
 @login_required
 def dashboard_data():
     try:
-        usuario_email = session.get('email')
         agora = datetime.now(pytz.utc)
         quinze_dias_atras = agora - timedelta(days=15)
+        data_limite = quinze_dias_atras.isoformat()
 
-        fechados = supabase.table('chamados').select('*') \
-            .eq('email_solicitante', usuario_email) \
+        # Use a data real de fechamento. Chamados antigos sem essa data usam a
+        # última atualização como fallback para que continuem aparecendo.
+        fechados_com_data = supabase.table('chamados').select('*') \
             .eq('status_chamado', 'Fechado') \
-            .gte('data_atualizacao', quinze_dias_atras.isoformat()) \
-            .execute().data
+            .gte('data_fechamento', data_limite) \
+            .order('data_fechamento', desc=True) \
+            .limit(20).execute().data or []
+
+        fechados_sem_data = supabase.table('chamados').select('*') \
+            .eq('status_chamado', 'Fechado') \
+            .is_('data_fechamento', 'null') \
+            .gte('data_atualizacao', data_limite) \
+            .order('data_atualizacao', desc=True) \
+            .limit(20).execute().data or []
+
+        fechados_por_id = {}
+        for indice, chamado in enumerate(fechados_com_data + fechados_sem_data):
+            chave = chamado.get('id_chamado') or chamado.get('id_chamado_azure') or f'fechado-{indice}'
+            fechados_por_id[str(chave)] = chamado
+        fechados = sorted(
+            fechados_por_id.values(),
+            key=lambda chamado: chamado.get('data_fechamento') or chamado.get('data_atualizacao') or '',
+            reverse=True
+        )[:20]
 
         movimentacoes = supabase.table('movimentacoes_chamado').select('*') \
-            .gte('data', quinze_dias_atras.isoformat()) \
-            .execute().data
+            .gte('data', data_limite) \
+            .order('data', desc=True).limit(20).execute().data or []
 
-        comentarios = supabase.table('comentarios_chamados').select('chamado_id, data_hora') \
-            .gte('data_hora', quinze_dias_atras.isoformat()) \
-            .execute().data
+        comentarios = supabase.table('comentarios_chamados').select('*') \
+            .gte('data_hora', data_limite) \
+            .order('data_hora', desc=True).limit(20).execute().data or []
+
+        ids_chamados_comentados = list({
+            str(comentario.get('chamado_id'))
+            for comentario in comentarios
+            if comentario.get('chamado_id') is not None
+        })
+        if ids_chamados_comentados:
+            chamados_comentados = supabase.table('chamados') \
+                .select('id_chamado, id_chamado_azure, titulo') \
+                .in_('id_chamado', ids_chamados_comentados) \
+                .execute().data or []
+            chamados_por_id = {str(chamado.get('id_chamado')): chamado for chamado in chamados_comentados}
+            for comentario in comentarios:
+                chamado = chamados_por_id.get(str(comentario.get('chamado_id')))
+                if chamado:
+                    comentario['id_chamado_azure'] = chamado.get('id_chamado_azure')
+                    comentario['titulo_chamado'] = chamado.get('titulo')
 
         chamados_totais = supabase.table('chamados').select('status_chamado, data_atualizacao') \
-            .gte('data_atualizacao', quinze_dias_atras.isoformat()) \
-            .execute().data
+            .gte('data_atualizacao', data_limite) \
+            .execute().data or []
 
-        total_abertos = sum(1 for c in chamados_totais if c['status_chamado'].lower() == 'aberto')
-        total_fechados = sum(1 for c in chamados_totais if c['status_chamado'].lower() == 'fechado')
-        total_em_andamento = sum(1 for c in chamados_totais if c['status_chamado'].lower() == 'em andamento')
+        total_abertos = sum(1 for c in chamados_totais if (c.get('status_chamado') or '').strip().casefold() == 'aberto')
+        total_fechados = sum(1 for c in chamados_totais if (c.get('status_chamado') or '').strip().casefold() == 'fechado')
+        total_em_andamento = sum(1 for c in chamados_totais if (c.get('status_chamado') or '').strip().casefold() == 'em andamento')
 
         return jsonify({
             "fechados": fechados,

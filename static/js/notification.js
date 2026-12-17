@@ -56,7 +56,7 @@ export function mostrarNotificacao(mensagem, tipo, idChamado = null) {
 
     setTimeout(() => {
         notificacao.remove();
-    }, 5000);
+    }, 20000);
 }
 
 
